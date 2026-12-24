@@ -56,15 +56,27 @@ const (
 	flagPassword   = 0x40
 )
 
-func NewConnect(clientID, username, password string) *Message {
+func NewConnect(clientID, username, password string, v5 bool) *Message {
 	m := &Message{}
 	m.WriteByte(CONNECT)
-	m.WriteLen(16 + len(clientID) + len(username) + len(password))
+
+	size := 16 + len(clientID) + len(username) + len(password)
+	if v5 {
+		size++ // properties length
+	}
+	m.WriteLen(size)
 
 	m.WriteString("MQTT")
-	m.WriteByte(4) // MQTT version
+	if v5 {
+		m.WriteByte(5) // MQTT 5.0
+	} else {
+		m.WriteByte(4) // MQTT 3.1.1
+	}
 	m.WriteByte(flagCleanStart | flagUsername | flagPassword)
 	m.WriteUint16(30) // keepalive
+	if v5 {
+		m.WriteByte(0) // no properties
+	}
 
 	m.WriteString(clientID)
 	m.WriteString(username)
@@ -72,12 +84,19 @@ func NewConnect(clientID, username, password string) *Message {
 	return m
 }
 
-func NewSubscribe(mid uint16, topic string, qos byte) *Message {
+func NewSubscribe(mid uint16, topic string, qos byte, v5 bool) *Message {
 	m := &Message{}
 	m.WriteByte(SUBSCRIBE)
-	m.WriteLen(5 + len(topic))
+	if v5 {
+		m.WriteLen(6 + len(topic))
+	} else {
+		m.WriteLen(5 + len(topic))
+	}
 
 	m.WriteUint16(mid)
+	if v5 {
+		m.WriteByte(0) // no properties
+	}
 	m.WriteString(topic)
 	m.WriteByte(qos)
 	return m
@@ -93,13 +112,20 @@ func NewPublish(topic string, payload []byte) *Message {
 	return m
 }
 
-func NewPublishQOS1(mid uint16, topic string, payload []byte) *Message {
+func NewPublishQOS1(mid uint16, topic string, payload []byte, v5 bool) *Message {
 	m := &Message{}
 	m.WriteByte(PUBLISH | QOS1)
-	m.WriteLen(4 + len(topic) + len(payload))
+	if v5 {
+		m.WriteLen(5 + len(topic) + len(payload))
+	} else {
+		m.WriteLen(4 + len(topic) + len(payload))
+	}
 
 	m.WriteString(topic)
 	m.WriteUint16(mid)
+	if v5 {
+		m.WriteByte(0) // no properties
+	}
 	m.WriteBytes(payload)
 	return m
 }

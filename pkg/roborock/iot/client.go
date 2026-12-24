@@ -2,13 +2,16 @@ package iot
 
 import (
 	"crypto/md5"
+	"crypto/rand"
 	"crypto/tls"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net"
 	"net/rpc"
 	"net/url"
+	"strings"
 	"time"
 
 	"github.com/AlexxIT/go2rtc/pkg/mqtt"
@@ -133,6 +136,42 @@ func Dial(rawURL string) (*rpc.Client, error) {
 		return nil, err
 	}
 
+	query := link.Query()
+
+	// MQTT login
+	uk := md5.Sum([]byte(query.Get("u") + ":" + query.Get("k")))
+	sk := md5.Sum([]byte(query.Get("s") + ":" + query.Get("k")))
+	user := hex.EncodeToString(uk[1:5])
+	pass := hex.EncodeToString(sk[8:])
+
+	// Roborock brokers started to refuse the old fixed client ID
+	// ("com.roborock.smart:mbrriot") and/or MQTT 3.1.1 logins. So use unique
+	// client ID per connection and fallback to MQTT 5.0 (same as python-roborock).
+	var errs []string
+	for _, v5 := range []bool{false, true} {
+		var c *Codec
+		if c, err = dial(link, user, pass, v5); err != nil {
+			errs = append(errs, err.Error())
+			continue
+		}
+
+		c.devKey = query.Get("key")
+		c.devTopic = query.Get("u") + "/" + user + "/" + query.Get("did")
+
+		// subscribe on device topic
+		if err = c.mqtt.Subscribe("rr/m/o/" + c.devTopic); err != nil {
+			_ = c.mqtt.Close()
+			errs = append(errs, err.Error())
+			continue
+		}
+
+		return rpc.NewClientWithCodec(c), nil
+	}
+
+	return nil, errors.New(strings.Join(errs, "; "))
+}
+
+func dial(link *url.URL, user, pass string, v5 bool) (*Codec, error) {
 	// dial to MQTT
 	conn, err := net.DialTimeout("tcp", link.Host, time.Second*5)
 	if err != nil {
@@ -143,31 +182,28 @@ func Dial(rawURL string) (*rpc.Client, error) {
 	conf := &tls.Config{ServerName: link.Hostname()}
 	sconn := tls.Client(conn, conf)
 	if err = sconn.Handshake(); err != nil {
+		_ = conn.Close()
 		return nil, err
 	}
 
-	query := link.Query()
+	b := make([]byte, 8)
+	_, _ = rand.Read(b)
+	clientID := "go2rtc_" + hex.EncodeToString(b)
 
-	// send MQTT login
-	uk := md5.Sum([]byte(query.Get("u") + ":" + query.Get("k")))
-	sk := md5.Sum([]byte(query.Get("s") + ":" + query.Get("k")))
-	user := hex.EncodeToString(uk[1:5])
-	pass := hex.EncodeToString(sk[8:])
+	c := &Codec{mqtt: mqtt.NewClient(sconn)}
 
-	c := &Codec{
-		mqtt:     mqtt.NewClient(sconn),
-		devKey:   query.Get("key"),
-		devTopic: query.Get("u") + "/" + user + "/" + query.Get("did"),
+	if v5 {
+		err = c.mqtt.ConnectV5(clientID, user, pass)
+	} else {
+		err = c.mqtt.Connect(clientID, user, pass)
+	}
+	if err != nil {
+		_ = sconn.Close()
+		if v5 {
+			return nil, fmt.Errorf("mqtt5: %w", err)
+		}
+		return nil, fmt.Errorf("mqtt3: %w", err)
 	}
 
-	if err = c.mqtt.Connect("com.roborock.smart:mbrriot", user, pass); err != nil {
-		return nil, err
-	}
-
-	// subscribe on device topic
-	if err = c.mqtt.Subscribe("rr/m/o/" + c.devTopic); err != nil {
-		return nil, err
-	}
-
-	return rpc.NewClientWithCodec(c), nil
+	return c, nil
 }

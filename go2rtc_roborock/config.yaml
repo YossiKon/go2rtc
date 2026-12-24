@@ -1,9 +1,9 @@
 name: go2rtc (roborock fix)
 description: go2rtc 1.11.0 built from source with the Roborock MQTT login fix. Temporary, until the fix is merged upstream
-url: https://github.com/YossiKon/go2rtc/tree/roborock-mqtt-fix
+url: https://github.com/YossiKon/go2rtc/tree/roborock-hass-auth
 arch: [ amd64, aarch64 ]
 
-version: 1.11.0-roborock1
+version: 1.11.0-roborock2
 slug: go2rtc_roborock
 init: false
 startup: system

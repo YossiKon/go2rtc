@@ -130,6 +130,9 @@ func (c *Codec) Close() error {
 	return c.mqtt.Close()
 }
 
+// Logf - optional logger
+var Logf func(format string, v ...any)
+
 func Dial(rawURL string) (*rpc.Client, error) {
 	link, err := url.Parse(rawURL)
 	if err != nil {
@@ -163,6 +166,10 @@ func Dial(rawURL string) (*rpc.Client, error) {
 			_ = c.mqtt.Close()
 			errs = append(errs, err.Error())
 			continue
+		}
+
+		if len(errs) > 0 && Logf != nil {
+			Logf("mqtt login ok with fallback (v5=%t) after: %s", v5, strings.Join(errs, "; "))
 		}
 
 		return rpc.NewClientWithCodec(c), nil

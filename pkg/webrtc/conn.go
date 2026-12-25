@@ -91,6 +91,17 @@ func NewConn(pc *webrtc.PeerConnection) *Conn {
 			}
 		}
 
+		if c.Mode == core.ModeActiveProducer && remote.Kind() == webrtc.RTPCodecTypeVideo {
+			// A new consumer of a running source asks for a keyframe (see
+			// streams.AddConsumer). Pass this request to the remote peer,
+			// otherwise the consumer waits for the next periodic keyframe,
+			// and some sources (ex. Roborock) send them very rarely.
+			ssrc := uint32(remote.SSRC())
+			track.OnKeyframe(func() {
+				_ = pc.WriteRTCP([]rtcp.Packet{&rtcp.PictureLossIndication{MediaSSRC: ssrc}})
+			})
+		}
+
 		if c.Mode == core.ModePassiveProducer && remote.Kind() == webrtc.RTPCodecTypeVideo {
 			go func() {
 				pkts := []rtcp.Packet{&rtcp.PictureLossIndication{MediaSSRC: uint32(remote.SSRC())}}

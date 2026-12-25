@@ -19,9 +19,15 @@ control() {
         [ -z "$name" ] && continue
         [ -z "$secs" ] && secs=60
         [ "$secs" -gt 3600 ] && secs=3600
-        [ -n "$W" ] && kill "$W" 2>/dev/null
+        # start the new reader before closing the old one, so the stream
+        # never stays without a consumer and is not closed in between
+        OLD=$W
         timeout "$secs" wget -q -O /dev/null "http://127.0.0.1:1984/api/stream.mp4?src=$name" &
         W=$!
+        if [ -n "$OLD" ]; then
+          sleep 2
+          kill "$OLD" 2>/dev/null
+        fi
         echo "[control] warm $name ${secs}s"
         ;;
       "stop")

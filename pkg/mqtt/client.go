@@ -12,6 +12,9 @@ import (
 const Timeout = time.Second * 5
 
 type Client struct {
+	// ReadTimeout - max silence on the connection before Read fails (default Timeout)
+	ReadTimeout time.Duration
+
 	conn net.Conn
 	mid  uint16
 }
@@ -71,7 +74,11 @@ func (c *Client) Publish(topic string, payload []byte) (err error) {
 }
 
 func (c *Client) Read() (string, []byte, error) {
-	if err := c.conn.SetDeadline(time.Now().Add(Timeout)); err != nil {
+	timeout := c.ReadTimeout
+	if timeout == 0 {
+		timeout = Timeout
+	}
+	if err := c.conn.SetDeadline(time.Now().Add(timeout)); err != nil {
 		return "", nil, err
 	}
 

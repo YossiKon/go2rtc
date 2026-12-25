@@ -164,6 +164,11 @@ func Dial(rawURL string) (*rpc.Client, error) {
 		return nil, err
 	}
 
+	// the robot can answer a request (ex. start_camera_preview) in more than
+	// 5 seconds, a short timeout here drops the session that the robot has
+	// already started
+	c.mqtt.ReadTimeout = 20 * time.Second
+
 	// subscribe on device topic
 	if err = c.mqtt.Subscribe("rr/m/o/" + c.devTopic); err != nil {
 		return nil, err

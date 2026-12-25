@@ -54,6 +54,10 @@ func (c *Client) Stop() error {
 	}
 
 	_ = c.iot.Close()
+
+	if c.conn == nil {
+		return nil
+	}
 	return c.conn.Stop()
 }
 

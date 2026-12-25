@@ -45,10 +45,8 @@ func Dial(rawURL string) (*Client, error) {
 		return nil, err
 	}
 	if err := client.Connect(); err != nil {
-		_ = client.iot.Close()
-		if client.conn != nil {
-			_ = client.conn.Stop()
-		}
+		Logf("[roborock] connect: %v", err)
+		_ = client.Stop()
 		return nil, err
 	}
 	return client, nil

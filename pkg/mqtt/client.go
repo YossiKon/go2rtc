@@ -1,9 +1,9 @@
 package mqtt
 
 import (
-	"bytes"
 	"encoding/binary"
 	"errors"
+	"fmt"
 	"io"
 	"net"
 	"time"
@@ -35,8 +35,14 @@ func (c *Client) Connect(clientID, username, password string) (err error) {
 		return
 	}
 
-	if !bytes.Equal(b, []byte{CONNACK, 2, 0, 0}) {
-		return errors.New("wrong login")
+	if b[0] != CONNACK || b[1] != 2 {
+		return errors.New("mqtt: wrong connack")
+	}
+
+	// b[2] - flags (session present), b[3] - return code
+	// 4 - bad user name or password, 5 - not authorized
+	if b[3] != 0 {
+		return fmt.Errorf("wrong login (mqtt connack code %d)", b[3])
 	}
 
 	return

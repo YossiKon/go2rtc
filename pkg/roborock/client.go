@@ -45,6 +45,10 @@ func Dial(rawURL string) (*Client, error) {
 		return nil, err
 	}
 	if err := client.Connect(); err != nil {
+		_ = client.iot.Close()
+		if client.conn != nil {
+			_ = client.conn.Stop()
+		}
 		return nil, err
 	}
 	return client, nil
@@ -181,8 +185,18 @@ func (c *Client) Connect() error {
 	}
 
 	ticker := time.NewTicker(time.Second * 2)
+	defer ticker.Stop()
+
+	// robot can accept the offer and never send candidates,
+	// without this timeout the stream hangs forever
+	timeout := time.NewTimer(time.Second * 20)
+	defer timeout.Stop()
+
 	for {
 		select {
+		case <-timeout.C:
+			return errors.New("connect timeout")
+
 		case <-ticker.C:
 			// 7. Receive remote candidates
 			if pc.ICEConnectionState() == pion.ICEConnectionStateCompleted {

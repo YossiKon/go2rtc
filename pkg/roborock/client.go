@@ -45,6 +45,7 @@ func Dial(rawURL string) (*Client, error) {
 		return nil, err
 	}
 	if err := client.Connect(); err != nil {
+		_ = client.Stop()
 		return nil, err
 	}
 	return client, nil
@@ -83,9 +84,9 @@ func (c *Client) Connect() error {
 		if clientID == "none" {
 			break
 		}
-		if err = c.StopCameraPreview(clientID); err != nil {
-			return err
-		}
+		// don't fail on error: robot can answer "invalid stop preview"
+		// for a previous session that is already closing
+		_ = c.StopCameraPreview(clientID)
 		if i == 5 {
 			return errors.New("camera not ready")
 		}
@@ -240,8 +241,11 @@ func (c *Client) GetHomesecConnectStatus() (clientID string, err error) {
 	return v.ClientID, nil
 }
 
+// previewClientID - hex of "go2rtc"
+const previewClientID = "676f32727463"
+
 func (c *Client) StartCameraPreview() error {
-	params := `{"client_id":"676f32727463","quality":"HD","password":"` + c.pin + `"}`
+	params := `{"client_id":"` + previewClientID + `","quality":"HD","password":"` + c.pin + `"}`
 	return c.Request("start_camera_preview", params)
 }
 

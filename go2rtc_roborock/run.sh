@@ -8,6 +8,20 @@
 go2rtc -config /config/go2rtc.yaml &
 MAIN=$!
 
+# keep <stream> <seconds>: hold the stream open, reconnect if it drops
+keep() {
+  end=$(( $(date +%s) + $2 ))
+  C=""
+  trap '[ -n "$C" ] && kill "$C" 2>/dev/null; exit 0' TERM INT
+  while [ "$(date +%s)" -lt "$end" ]; do
+    left=$(( end - $(date +%s) ))
+    timeout "$left" wget -q -O /dev/null "http://127.0.0.1:1984/api/stream.mp4?src=$1" &
+    C=$!
+    wait "$C"
+    sleep 3
+  done
+}
+
 control() {
   W=""
   while IFS= read -r line; do
@@ -22,7 +36,7 @@ control() {
         # start the new reader before closing the old one, so the stream
         # never stays without a consumer and is not closed in between
         OLD=$W
-        timeout "$secs" wget -q -O /dev/null "http://127.0.0.1:1984/api/stream.mp4?src=$name" &
+        keep "$name" "$secs" &
         W=$!
         if [ -n "$OLD" ]; then
           sleep 2

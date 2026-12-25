@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/AlexxIT/go2rtc/pkg/core"
+	"github.com/AlexxIT/go2rtc/pkg/roborock/iot"
 )
 
 func (c *Client) GetMedias() []*core.Media {
@@ -43,13 +44,24 @@ func (c *Client) Stop() error {
 	// session for a while and the next connect in this time fails.
 	done := make(chan error, 1)
 	go func() {
-		done <- c.StopCameraPreview(previewClientID)
+		err := c.StopCameraPreview(previewClientID)
+		if err != nil {
+			// MQTT connection can be closed after a long silence while the
+			// video goes over WebRTC, so open a new one only for the stop
+			if conn, err2 := iot.Dial(c.url); err2 == nil {
+				old := c.iot
+				c.iot = conn
+				_ = old.Close()
+				err = c.StopCameraPreview(previewClientID)
+			}
+		}
+		done <- err
 	}()
 
 	select {
 	case err := <-done:
 		Logf("[roborock] stop preview: %v", err)
-	case <-time.After(3 * time.Second):
+	case <-time.After(8 * time.Second):
 		Logf("[roborock] stop preview: no answer")
 	}
 

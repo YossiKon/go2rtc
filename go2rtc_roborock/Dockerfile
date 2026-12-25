@@ -6,7 +6,7 @@ RUN apk add --no-cache git
 WORKDIR /src
 RUN git init -q . \
     && git remote add origin https://github.com/YossiKon/go2rtc \
-    && git fetch -q --depth 1 origin 6584cc7c61a80862f8ea7b27096aaccde119bb75 \
+    && git fetch -q --depth 1 origin d77ea901251b5c9bd40784fc099b0793fa3317a4 \
     && git checkout -q FETCH_HEAD
 RUN CGO_ENABLED=0 go build -ldflags "-s -w" -trimpath -o /go2rtc .
 

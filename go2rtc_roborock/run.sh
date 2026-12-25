@@ -33,7 +33,9 @@ control() {
   done
 }
 
-control <&0 &
+# a background job gets /dev/null as stdin, so keep the real one on fd 3
+exec 3<&0
+control <&3 &
 CTL=$!
 
 trap 'kill "$MAIN" "$CTL" 2>/dev/null' TERM INT

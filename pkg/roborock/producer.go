@@ -1,6 +1,8 @@
 package roborock
 
 import (
+	"time"
+
 	"github.com/AlexxIT/go2rtc/pkg/core"
 )
 
@@ -37,6 +39,20 @@ func (c *Client) Start() error {
 }
 
 func (c *Client) Stop() error {
+	// Release the camera on the robot. Without this the robot keeps the
+	// session for a while and the next connect in this time fails.
+	done := make(chan error, 1)
+	go func() {
+		done <- c.StopCameraPreview(previewClientID)
+	}()
+
+	select {
+	case err := <-done:
+		Logf("[roborock] stop preview: %v", err)
+	case <-time.After(3 * time.Second):
+		Logf("[roborock] stop preview: no answer")
+	}
+
 	_ = c.iot.Close()
 	return c.conn.Stop()
 }

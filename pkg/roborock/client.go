@@ -87,10 +87,11 @@ func (c *Client) Connect() error {
 		if clientID == "none" {
 			break
 		}
-		if err = c.StopCameraPreview(clientID); err != nil {
-			return err
-		}
-		if i == 5 {
+		// don't fail on error: robot can refuse to stop a session that is
+		// already closing, so ask again until the camera is free
+		err = c.StopCameraPreview(clientID)
+		Logf("[roborock] camera busy client=%s try=%d stop=%v", clientID, i, err)
+		if i == 12 {
 			return errors.New("camera not ready")
 		}
 		time.Sleep(time.Second)
@@ -254,8 +255,14 @@ func (c *Client) GetHomesecConnectStatus() (clientID string, err error) {
 	return v.ClientID, nil
 }
 
+// Logf - optional log hook
+var Logf = func(format string, v ...any) {}
+
+// previewClientID - hex of "go2rtc"
+const previewClientID = "676f32727463"
+
 func (c *Client) StartCameraPreview() error {
-	params := `{"client_id":"676f32727463","quality":"HD","password":"` + c.pin + `"}`
+	params := `{"client_id":"` + previewClientID + `","quality":"HD","password":"` + c.pin + `"}`
 	return c.Request("start_camera_preview", params)
 }
 

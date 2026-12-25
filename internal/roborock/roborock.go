@@ -7,12 +7,18 @@ import (
 	"sync"
 
 	"github.com/AlexxIT/go2rtc/internal/api"
+	"github.com/AlexxIT/go2rtc/internal/app"
 	"github.com/AlexxIT/go2rtc/internal/streams"
 	"github.com/AlexxIT/go2rtc/pkg/core"
 	"github.com/AlexxIT/go2rtc/pkg/roborock"
 )
 
 func Init() {
+	log := app.GetLogger("roborock")
+	roborock.Logf = func(format string, v ...any) {
+		log.Info().Msgf(format, v...)
+	}
+
 	streams.HandleFunc("roborock", func(source string) (core.Producer, error) {
 		return roborock.Dial(freshSource(source))
 	})

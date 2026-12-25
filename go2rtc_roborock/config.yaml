@@ -3,7 +3,7 @@ description: go2rtc 1.11.0 built from source with fresh Roborock tokens from Hom
 url: https://github.com/YossiKon/go2rtc/tree/roborock-fresh-tokens
 arch: [ amd64, aarch64 ]
 
-version: 1.11.0-roborock12
+version: 1.11.0-roborock13
 slug: go2rtc_roborock
 init: false
 stdin: true

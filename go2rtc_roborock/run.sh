@@ -2,6 +2,7 @@
 # go2rtc + a small control channel over the app stdin (Home Assistant action
 # hassio.app_stdin), used to keep a stream open for a limited time:
 #   warm <stream> <seconds>   keep the stream open (data goes to /dev/null)
+#   snap <stream>             fetch one frame into the frame cache
 #   stop                      close it now
 # Nothing is written to disk.
 
@@ -43,6 +44,13 @@ control() {
           kill "$OLD" 2>/dev/null
         fi
         echo "[control] warm $name ${secs}s"
+        ;;
+      "snap "*)
+        # fetch one frame into the go2rtc frame cache without giving up early;
+        # a client with a short timeout (Home Assistant: 10 s) then gets it at once
+        name=$(printf '%s' "$cmd" | cut -d' ' -f2 | tr -cd 'A-Za-z0-9._-')
+        [ -z "$name" ] && continue
+        timeout 30 wget -q -O /dev/null "http://127.0.0.1:1984/api/frame.jpeg?src=$name&cache=8s" &
         ;;
       "stop")
         [ -n "$W" ] && kill "$W" 2>/dev/null

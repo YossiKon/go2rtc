@@ -1,9 +1,9 @@
 name: go2rtc (roborock fix)
-description: go2rtc 1.11.0 built from source with the Roborock MQTT login fix. Temporary, until the fix is merged upstream
-url: https://github.com/YossiKon/go2rtc/tree/roborock-hass-auth
+description: go2rtc 1.11.0 built from source with fresh Roborock tokens from Home Assistant. Temporary, until the fix is merged upstream
+url: https://github.com/YossiKon/go2rtc/tree/roborock-fresh-tokens
 arch: [ amd64, aarch64 ]
 
-version: 1.11.0-roborock3-test
+version: 1.11.0-roborock4
 slug: go2rtc_roborock
 init: false
 startup: system

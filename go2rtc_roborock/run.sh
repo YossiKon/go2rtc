@@ -1,0 +1,40 @@
+#!/bin/sh
+# go2rtc + a small control channel over the app stdin (Home Assistant action
+# hassio.app_stdin), used to keep a stream open for a limited time:
+#   warm <stream> <seconds>   keep the stream open (data goes to /dev/null)
+#   stop                      close it now
+# Nothing is written to disk.
+
+go2rtc -config /config/go2rtc.yaml &
+MAIN=$!
+
+control() {
+  W=""
+  while IFS= read -r line; do
+    cmd=$(printf '%s' "$line" | tr -d '"\r')
+    case "$cmd" in
+      "warm "*)
+        name=$(printf '%s' "$cmd" | cut -d' ' -f2 | tr -cd 'A-Za-z0-9._-')
+        secs=$(printf '%s' "$cmd" | cut -d' ' -f3 | tr -cd '0-9')
+        [ -z "$name" ] && continue
+        [ -z "$secs" ] && secs=60
+        [ "$secs" -gt 3600 ] && secs=3600
+        [ -n "$W" ] && kill "$W" 2>/dev/null
+        timeout "$secs" wget -q -O /dev/null "http://127.0.0.1:1984/api/stream.mp4?src=$name" &
+        W=$!
+        echo "[control] warm $name ${secs}s"
+        ;;
+      "stop")
+        [ -n "$W" ] && kill "$W" 2>/dev/null
+        W=""
+        echo "[control] stop"
+        ;;
+    esac
+  done
+}
+
+control <&0 &
+CTL=$!
+
+trap 'kill "$MAIN" "$CTL" 2>/dev/null' TERM INT
+wait "$MAIN"
